@@ -36,6 +36,8 @@ class AppRepository(private val context: Context) {
 
     private val iconCache = LruCache<String, ImageBitmap>(160)
     private var receiverRegistered = false
+    @Volatile
+    private var hasLoadedOnce = false
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -75,6 +77,12 @@ class AppRepository(private val context: Context) {
         iconCache.evictAll()
         loadApps(forceRefreshIcons = true)
         return count
+    }
+
+    suspend fun ensureLoaded() {
+        if (!hasLoadedOnce) {
+            loadApps()
+        }
     }
 
     suspend fun loadApps(forceRefreshIcons: Boolean = false) = withContext(Dispatchers.IO) {
@@ -119,6 +127,7 @@ class AppRepository(private val context: Context) {
             .toList()
 
         _apps.value = entries
+        hasLoadedOnce = true
     }
 
     fun launchApp(entry: AppEntry): Boolean {

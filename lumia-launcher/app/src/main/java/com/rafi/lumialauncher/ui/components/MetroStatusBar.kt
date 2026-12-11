@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rafi.lumialauncher.data.SystemStatus
 
+private val SIGNAL_BAR_FRACTIONS = floatArrayOf(0.32f, 0.54f, 0.76f, 1.0f)
+
 @Composable
 fun MetroStatusBar(
     status: SystemStatus,
@@ -44,9 +46,8 @@ fun MetroStatusBar(
             Canvas(modifier = Modifier.size(width = 16.dp, height = 11.dp)) {
                 val barW = size.width / 5.5f
                 val gap = barW * 0.45f
-                val heights = listOf(0.32f, 0.54f, 0.76f, 1.0f)
-                heights.forEachIndexed { idx, frac ->
-                    val h = size.height * frac
+                for (idx in SIGNAL_BAR_FRACTIONS.indices) {
+                    val h = size.height * SIGNAL_BAR_FRACTIONS[idx]
                     val x = idx * (barW + gap)
                     drawRect(
                         color = Color.White,

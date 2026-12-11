@@ -482,7 +482,7 @@ class MainActivity : ComponentActivity() {
         applyImmersiveSystemBars(immersiveEnabled)
         syncLockService(autoLockEnabled)
         lifecycleScope.launch {
-            appRepository.loadApps()
+            appRepository.ensureLoaded()
         }
     }
 

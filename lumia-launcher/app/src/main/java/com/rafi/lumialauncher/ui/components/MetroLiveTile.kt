@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,26 +82,27 @@ fun MetroLiveTile(
         }
     }
 
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed) 0.955f else 1f,
         animationSpec = tween(durationMillis = 110),
         label = "tileScale",
     )
-    val rotX by animateFloatAsState(
+    val rotXState = animateFloatAsState(
         targetValue = if (isPressed) targetRotX else 0f,
         animationSpec = tween(durationMillis = 110),
         label = "tileRotX",
     )
-    val rotY by animateFloatAsState(
+    val rotYState = animateFloatAsState(
         targetValue = if (isPressed) targetRotY else 0f,
         animationSpec = tween(durationMillis = 110),
         label = "tileRotY",
     )
-    val flipAngle by animateFloatAsState(
+    val flipAngleState = animateFloatAsState(
         targetValue = if (showBackFace) 180f else 0f,
         animationSpec = tween(durationMillis = 480),
         label = "tileFlip",
     )
+    val showFrontFace by remember { derivedStateOf { flipAngleState.value <= 90f } }
 
     val density = LocalDensity.current.density
     val bgColor = tile.customColorHex?.let { Color(it) } ?: accentColor
@@ -112,10 +114,10 @@ fun MetroLiveTile(
             .onSizeChanged { boxSize = it }
             .graphicsLayer {
                 cameraDistance = 12f * density
-                scaleX = scale
-                scaleY = scale
-                rotationX = rotX + flipAngle
-                rotationY = rotY
+                scaleX = scaleState.value
+                scaleY = scaleState.value
+                rotationX = rotXState.value + flipAngleState.value
+                rotationY = rotYState.value
             }
             .background(bgColor)
             .pointerInput(tile.id) {
@@ -140,7 +142,7 @@ fun MetroLiveTile(
             }
             .padding(10.dp),
     ) {
-        if (flipAngle <= 90f) {
+        if (showFrontFace) {
             TileFrontFace(
                 tile = tile,
                 icon = icon,

@@ -1,5 +1,6 @@
 package com.rafi.lumialauncher.model
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 
@@ -18,6 +19,7 @@ enum class MetroAccent(val label: String, val color: Color) {
     COBALT("Cobalt", Color(0xFF0050EF)),
 }
 
+@Immutable
 data class AppEntry(
     val packageName: String,
     val activityName: String,
@@ -25,6 +27,7 @@ data class AppEntry(
     val icon: ImageBitmap?,
 )
 
+@Immutable
 data class PinnedTile(
     val id: String,
     val packageName: String,

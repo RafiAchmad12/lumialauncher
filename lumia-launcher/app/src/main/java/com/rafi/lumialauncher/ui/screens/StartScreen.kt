@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -141,28 +142,30 @@ fun StartScreen(
                     .height(gridHeight),
             ) {
                 for (item in placedTiles) {
-                    val x = (cellSize + gap) * item.col
-                    val y = (cellSize + gap) * item.row
-                    val w = cellSize * item.spanX + gap * (item.spanX - 1)
-                    val h = cellSize * item.spanY + gap * (item.spanY - 1)
+                    key(item.tile.id) {
+                        val x = (cellSize + gap) * item.col
+                        val y = (cellSize + gap) * item.row
+                        val w = cellSize * item.spanX + gap * (item.spanX - 1)
+                        val h = cellSize * item.spanY + gap * (item.spanY - 1)
 
-                    val app = appsByPackage[item.tile.packageName]
-                    val badges = badgeCounts[item.tile.packageName] ?: 0
+                        val app = appsByPackage[item.tile.packageName]
+                        val badges = badgeCounts[item.tile.packageName] ?: 0
 
-                    MetroLiveTile(
-                        tile = item.tile,
-                        icon = app?.icon,
-                        badgeCount = badges,
-                        accentColor = accent.color,
-                        tileHeight = h,
-                        onClick = {
-                            if (app != null) onLaunchApp(app)
-                        },
-                        onLongClick = { editingTile = item.tile },
-                        modifier = Modifier
-                            .offset(x = x, y = y)
-                            .width(w),
-                    )
+                        MetroLiveTile(
+                            tile = item.tile,
+                            icon = app?.icon,
+                            badgeCount = badges,
+                            accentColor = accent.color,
+                            tileHeight = h,
+                            onClick = {
+                                if (app != null) onLaunchApp(app)
+                            },
+                            onLongClick = { editingTile = item.tile },
+                            modifier = Modifier
+                                .offset(x = x, y = y)
+                                .width(w),
+                        )
+                    }
                 }
             }
         }
