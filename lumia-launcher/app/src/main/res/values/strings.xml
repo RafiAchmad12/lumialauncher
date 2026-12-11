@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Lumia Launcher</string>
+    <string name="notification_listener_label">Lumia Live Tile Badges</string>
+</resources>
