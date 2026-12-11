@@ -15,32 +15,55 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 
 /**
- * Lightweight foreground service that listens for ACTION_SCREEN_OFF
- * and launches LumiaLockScreenActivity so Lumia Lock Screen is ready on wake.
+ * Lightweight foreground service that pre-warms LumiaLockScreenActivity on ACTION_SCREEN_OFF
+ * and ensures it stays in front on ACTION_SCREEN_ON to minimize One UI lockscreen flicker.
  */
 class LumiaLockService : Service() {
 
+    private var armedForWake = false
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
-                if (Settings.canDrawOverlays(this@LumiaLockService)) {
-                    val lockIntent = Intent(this@LumiaLockService, LumiaLockScreenActivity::class.java).apply {
-                        addFlags(
-                            Intent.FLAG_ACTIVITY_NEW_TASK or
-                                Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                                Intent.FLAG_ACTIVITY_NO_ANIMATION,
-                        )
+            if (!Settings.canDrawOverlays(this@LumiaLockService)) return
+
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    armedForWake = true
+                    launchLockScreen(reorderOnly = false)
+                }
+
+                Intent.ACTION_SCREEN_ON -> {
+                    if (armedForWake || LumiaLockScreenActivity.isShowing) {
+                        launchLockScreen(reorderOnly = true)
                     }
-                    runCatching { startActivity(lockIntent) }
+                }
+
+                Intent.ACTION_USER_PRESENT -> {
+                    armedForWake = false
                 }
             }
         }
     }
 
+    private fun launchLockScreen(reorderOnly: Boolean) {
+        val lockIntent = Intent(this, LumiaLockScreenActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION or
+                    if (reorderOnly) Intent.FLAG_ACTIVITY_REORDER_TO_FRONT else Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            )
+        }
+        runCatching { startActivity(lockIntent) }
+    }
+
     override fun onCreate() {
         super.onCreate()
         startSilentForeground()
-        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(screenReceiver, filter, RECEIVER_NOT_EXPORTED)
         } else {

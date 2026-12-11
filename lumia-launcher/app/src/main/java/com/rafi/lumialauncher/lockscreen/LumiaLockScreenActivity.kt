@@ -96,11 +96,23 @@ class LumiaLockScreenActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        isShowing = true
         systemStatusMonitor.start()
     }
 
     override fun onStop() {
         super.onStop()
         systemStatusMonitor.stop()
+    }
+
+    override fun onDestroy() {
+        isShowing = false
+        super.onDestroy()
+    }
+
+    companion object {
+        @Volatile
+        var isShowing: Boolean = false
+            private set
     }
 }
