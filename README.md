@@ -12,18 +12,18 @@ Native Android Home Launcher built with **Kotlin** and **Jetpack Compose**, brin
 ## Project Structure
 ```text
 .
-├── lumia-launcher/          # Android Studio / Gradle project (com.rafi.lumialauncher)
+├── src/                     # Android Studio / Gradle project (com.rafi.lumialauncher)
 ├── scripts/auto-commit.ps1  # Conventional Commits helper script
 ├── .githooks/commit-msg     # Enforces Conventional Commits (feat:, fix:, docs:, etc.)
 └── AGENTS.md                # Workspace conventions & build commands
 ```
 
 ## Build & Install
-Run inside `lumia-launcher/` (set `JAVA_HOME` to Android Studio's JBR if needed):
+Run inside `src/` (set `JAVA_HOME` to Android Studio's JBR if needed):
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-cd lumia-launcher
+cd src
 
 # Build Debug APK
 .\gradlew.bat assembleDebug
@@ -37,4 +37,4 @@ Install Debug APK via ADB:
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
-See [lumia-launcher/RELEASE_GUIDE.md](lumia-launcher/RELEASE_GUIDE.md) for release signing instructions.
+See [src/RELEASE_GUIDE.md](src/RELEASE_GUIDE.md) for release signing instructions.
