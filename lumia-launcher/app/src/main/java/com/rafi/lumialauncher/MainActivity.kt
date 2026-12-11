@@ -35,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import androidx.lifecycle.lifecycleScope
 import com.rafi.lumialauncher.data.AppRepository
 import com.rafi.lumialauncher.data.LauncherPrefs
 import com.rafi.lumialauncher.data.SystemStatusMonitor
+import com.rafi.lumialauncher.data.TilesState
 import com.rafi.lumialauncher.lockscreen.LumiaLockService
 import com.rafi.lumialauncher.model.AppEntry
 import com.rafi.lumialauncher.model.MetroAccent
@@ -78,6 +80,7 @@ class MainActivity : ComponentActivity() {
 
     private var immersiveEnabled = true
     private var autoLockEnabled = false
+    private val homePressCounter = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,18 +91,18 @@ class MainActivity : ComponentActivity() {
         }
         applyImmersiveSystemBars(true)
 
-        appRepository = AppRepository(applicationContext)
-        launcherPrefs = LauncherPrefs(applicationContext)
+        val lumiaApp = application as LumiaApplication
+        appRepository = lumiaApp.appRepository
+        launcherPrefs = lumiaApp.launcherPrefs
         systemStatusMonitor = SystemStatusMonitor(applicationContext)
-        appRepository.registerPackageReceiver()
 
         lifecycleScope.launch {
-            appRepository.loadApps()
+            appRepository.ensureLoaded()
         }
 
         setContent {
             val accent by launcherPrefs.accentFlow.collectAsState(initial = MetroAccent.AMBER)
-            val savedTiles by launcherPrefs.tilesFlow.collectAsState(initial = null)
+            val tilesState by launcherPrefs.tilesStateFlow.collectAsState(initial = TilesState.Loading)
             val immersiveBars by launcherPrefs.immersiveBarsFlow.collectAsState(initial = true)
             val showMetroNav by launcherPrefs.showMetroNavFlow.collectAsState(initial = true)
             val autoLockScreen by launcherPrefs.autoLockScreenFlow.collectAsState(initial = false)
@@ -107,6 +110,7 @@ class MainActivity : ComponentActivity() {
             val apps by appRepository.apps.collectAsState()
             val badgeCounts by LumiaNotificationListener.badgeCounts.collectAsState()
             val systemStatus by systemStatusMonitor.status.collectAsState()
+            val homePressTick by homePressCounter
 
             LaunchedEffect(immersiveBars) {
                 immersiveEnabled = immersiveBars
@@ -136,16 +140,36 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(apps, savedTiles) {
-                if (apps.isNotEmpty() && savedTiles == null) {
+            // Pressing system Home button resets overlays and returns to Start Screen
+            LaunchedEffect(homePressTick) {
+                if (homePressTick > 0) {
+                    showSetupDialog = false
+                    showTaskSwitcher = false
+                    showLockScreen = false
+                    if (pagerState.currentPage != 0) {
+                        pagerState.animateScrollToPage(0)
+                    }
+                }
+            }
+
+            // Initialize default tiles ONLY after DataStore confirms no saved tiles exist
+            LaunchedEffect(apps, tilesState) {
+                if (apps.isNotEmpty() && tilesState is TilesState.NotInitialized) {
                     launcherPrefs.saveTiles(launcherPrefs.buildDefaultTiles(apps))
                 }
             }
 
-            val activeTiles = savedTiles ?: emptyList()
+            val activeTiles = (tilesState as? TilesState.Ready)?.tiles ?: emptyList()
             val appsByPackage = remember(apps) { apps.associateBy { it.packageName } }
             val pinnedPackages = remember(activeTiles) { activeTiles.map { it.packageName }.toSet() }
             val totalNotifications = remember(badgeCounts) { badgeCounts.values.sum() }
+
+            // Prune uninstalled apps from recentApps automatically
+            LaunchedEffect(appsByPackage) {
+                if (appsByPackage.isNotEmpty() && recentApps.isNotEmpty()) {
+                    recentApps.removeAll { !appsByPackage.containsKey(it.packageName) }
+                }
+            }
 
             BackHandler(enabled = true) {
                 when {
@@ -515,8 +539,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME) || intent.action == Intent.ACTION_MAIN) {
+            homePressCounter.intValue += 1
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
-        appRepository.destroy()
     }
 }

@@ -11,8 +11,16 @@ import com.rafi.lumialauncher.model.PinnedTile
 import com.rafi.lumialauncher.model.TileSize
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Context.lumiaDataStore by preferencesDataStore(name = "lumia_prefs")
+
+sealed interface TilesState {
+    data object Loading : TilesState
+    data object NotInitialized : TilesState
+    data class Ready(val tiles: List<PinnedTile>) : TilesState
+}
 
 class LauncherPrefs(private val context: Context) {
 
@@ -30,9 +38,13 @@ class LauncherPrefs(private val context: Context) {
         MetroAccent.entries.firstOrNull { it.name == raw } ?: MetroAccent.AMBER
     }
 
-    val tilesFlow: Flow<List<PinnedTile>?> = context.lumiaDataStore.data.map { prefs ->
-        val raw = prefs[Keys.TILES] ?: return@map null
-        decodeTiles(raw)
+    val tilesStateFlow: Flow<TilesState> = context.lumiaDataStore.data.map { prefs ->
+        val raw = prefs[Keys.TILES]
+        if (raw == null) {
+            TilesState.NotInitialized
+        } else {
+            TilesState.Ready(decodeTiles(raw))
+        }
     }
 
     val immersiveBarsFlow: Flow<Boolean> = context.lumiaDataStore.data.map { prefs ->
@@ -77,7 +89,7 @@ class LauncherPrefs(private val context: Context) {
 
     /**
      * Generates a classic Nokia Lumia starter layout matched against apps installed
-     * on the user's phone (e.g., Samsung Galaxy A07 dialer, messages, browser, camera, etc.).
+     * across general Android devices (Samsung, Pixel, Xiaomi, Oppo, Vivo, Motorola, etc.).
      */
     fun buildDefaultTiles(installedApps: List<AppEntry>): List<PinnedTile> {
         fun findApp(vararg hints: String): AppEntry? {
@@ -113,7 +125,7 @@ class LauncherPrefs(private val context: Context) {
             findApp("camera")?.let {
                 PinnedTile("camera", it.packageName, it.label, TileSize.SMALL, customColorHex = 0xFF2D2D2D)
             },
-            findApp("sbrowser", "chrome", "browser")?.let {
+            findApp("sbrowser", "chrome", "firefox", "browser")?.let {
                 PinnedTile("browser", it.packageName, it.label, TileSize.SMALL, customColorHex = 0xFF0050EF)
             },
             findApp("settings")?.let {
@@ -149,21 +161,48 @@ class LauncherPrefs(private val context: Context) {
     }
 
     private fun encodeTiles(tiles: List<PinnedTile>): String {
-        return tiles.joinToString("\n") { t ->
-            listOf(
-                t.id.replace("|", ""),
-                t.packageName.replace("|", ""),
-                t.label.replace("|", ""),
-                t.size.name,
-                t.customColorHex?.toString() ?: "",
-                t.isLiveClockOrCalendar.toString(),
-            ).joinToString("|")
+        val arr = JSONArray()
+        for (t in tiles) {
+            val obj = JSONObject().apply {
+                put("id", t.id)
+                put("pkg", t.packageName)
+                put("label", t.label)
+                put("size", t.size.name)
+                if (t.customColorHex != null) put("color", t.customColorHex)
+                put("live", t.isLiveClockOrCalendar)
+            }
+            arr.put(obj)
         }
+        return arr.toString()
     }
 
     private fun decodeTiles(raw: String): List<PinnedTile> {
-        if (raw.isBlank()) return emptyList()
-        return raw.lines().mapNotNull { line ->
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return emptyList()
+
+        // JSON format (immune to newline / delimiter injection)
+        if (trimmed.startsWith("[")) {
+            return runCatching {
+                val arr = JSONArray(trimmed)
+                val list = ArrayList<PinnedTile>(arr.length())
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val id = obj.optString("id", "")
+                    val pkg = obj.optString("pkg", "")
+                    val label = obj.optString("label", "")
+                    if (id.isEmpty() || pkg.isEmpty()) continue
+                    val size = TileSize.entries.firstOrNull { it.name == obj.optString("size") }
+                        ?: TileSize.SMALL
+                    val color = if (obj.has("color")) obj.optLong("color") else null
+                    val live = obj.optBoolean("live", false)
+                    list.add(PinnedTile(id, pkg, label, size, color, live))
+                }
+                list
+            }.getOrDefault(emptyList())
+        }
+
+        // Backward-compatible legacy pipe-delimited decoder
+        return trimmed.lines().mapNotNull { line ->
             val parts = line.split("|")
             if (parts.size < 4) return@mapNotNull null
             val size = TileSize.entries.firstOrNull { it.name == parts[3] } ?: TileSize.SMALL

@@ -26,12 +26,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /**
- * Lightweight, bounded-memory app repository suitable for entry-level and flagship Android devices.
- * Scales app icons to 96x96px on Dispatchers.IO and caches up to 160 icons in an LruCache.
+ * Lightweight, bounded-memory app repository for general Android devices (budget to flagship).
+ * Dynamically scales app icons based on screen density (64px–144px) on Dispatchers.IO.
  */
 class AppRepository(private val context: Context) {
+
+    private val iconSizePx: Int =
+        (48f * context.resources.displayMetrics.density).roundToInt().coerceIn(64, 144)
 
     private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
@@ -126,7 +130,7 @@ class AppRepository(private val context: Context) {
                 val cached = if (!forceRefreshIcons) iconCache.get(pkg) else null
                 val icon = cached ?: runCatching { info.loadIcon(pm) }
                     .getOrNull()
-                    ?.toScaledImageBitmap(96)
+                    ?.toScaledImageBitmap(iconSizePx)
                     ?.also { bmp -> iconCache.put(pkg, bmp) }
 
                 AppEntry(

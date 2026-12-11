@@ -16,6 +16,10 @@ class LumiaNotificationListener : NotificationListenerService() {
         refreshCounts()
     }
 
+    override fun onListenerDisconnected() {
+        _badgeCounts.value = emptyMap()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn?.isOngoing == true) return
         refreshCounts()

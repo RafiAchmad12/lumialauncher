@@ -14,12 +14,14 @@ import androidx.compose.runtime.remember
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.rafi.lumialauncher.LumiaApplication
 import com.rafi.lumialauncher.data.LauncherPrefs
 import com.rafi.lumialauncher.data.SystemStatusMonitor
 import com.rafi.lumialauncher.model.MetroAccent
 import com.rafi.lumialauncher.notifications.LumiaNotificationListener
 import com.rafi.lumialauncher.ui.screens.LumiaLockScreen
 import com.rafi.lumialauncher.ui.theme.MetroTheme
+import java.lang.ref.WeakReference
 
 class LumiaLockScreenActivity : ComponentActivity() {
 
@@ -32,7 +34,7 @@ class LumiaLockScreenActivity : ComponentActivity() {
         configureLockWindow()
         hideSystemBars()
 
-        launcherPrefs = LauncherPrefs(applicationContext)
+        launcherPrefs = (application as LumiaApplication).launcherPrefs
         systemStatusMonitor = SystemStatusMonitor(applicationContext)
 
         setContent {
@@ -65,6 +67,8 @@ class LumiaLockScreenActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
         }
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Mitigate tapjacking/overlay attacks on the lock screen
+        window.decorView.filterTouchesWhenObscured = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -96,7 +100,7 @@ class LumiaLockScreenActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         isShowing = true
-        activeInstance = this
+        activeInstanceRef = WeakReference(this)
         systemStatusMonitor.start()
     }
 
@@ -106,7 +110,7 @@ class LumiaLockScreenActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (activeInstance === this) activeInstance = null
+        if (activeInstanceRef?.get() === this) activeInstanceRef = null
         isShowing = false
         super.onDestroy()
     }
@@ -117,11 +121,11 @@ class LumiaLockScreenActivity : ComponentActivity() {
             private set
 
         @Volatile
-        private var activeInstance: LumiaLockScreenActivity? = null
+        private var activeInstanceRef: WeakReference<LumiaLockScreenActivity>? = null
 
         /** Dismisses the lock activity quietly when the screen powers off to save battery (no AOS). */
         fun dismissForSleep() {
-            val inst = activeInstance ?: return
+            val inst = activeInstanceRef?.get() ?: return
             inst.runOnUiThread {
                 if (!inst.isFinishing && !inst.isDestroyed) {
                     inst.finish()

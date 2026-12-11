@@ -13,7 +13,7 @@ import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
-import com.rafi.lumialauncher.data.LauncherPrefs
+import com.rafi.lumialauncher.LumiaApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,7 +38,10 @@ class LumiaLockService : Service() {
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (!Settings.canDrawOverlays(this@LumiaLockService)) return
+            if (!Settings.canDrawOverlays(this@LumiaLockService)) {
+                stopSelf()
+                return
+            }
 
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
@@ -80,7 +83,7 @@ class LumiaLockService : Service() {
         super.onCreate()
         startSilentForeground()
 
-        val prefs = LauncherPrefs(applicationContext)
+        val prefs = (application as LumiaApplication).launcherPrefs
         serviceScope.launch {
             prefs.autoSleepOnOffFlow.collectLatest { enabled ->
                 autoSleepOnOff = enabled
@@ -101,6 +104,10 @@ class LumiaLockService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         return START_STICKY
     }
 
