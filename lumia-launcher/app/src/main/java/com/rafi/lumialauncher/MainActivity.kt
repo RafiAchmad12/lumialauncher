@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -53,6 +54,7 @@ import androidx.lifecycle.lifecycleScope
 import com.rafi.lumialauncher.data.AppRepository
 import com.rafi.lumialauncher.data.LauncherPrefs
 import com.rafi.lumialauncher.data.SystemStatusMonitor
+import com.rafi.lumialauncher.lockscreen.LumiaLockService
 import com.rafi.lumialauncher.model.AppEntry
 import com.rafi.lumialauncher.model.MetroAccent
 import com.rafi.lumialauncher.model.PinnedTile
@@ -74,6 +76,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var systemStatusMonitor: SystemStatusMonitor
 
     private var immersiveEnabled = true
+    private var autoLockEnabled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,6 +101,7 @@ class MainActivity : ComponentActivity() {
             val savedTiles by launcherPrefs.tilesFlow.collectAsState(initial = null)
             val immersiveBars by launcherPrefs.immersiveBarsFlow.collectAsState(initial = true)
             val showMetroNav by launcherPrefs.showMetroNavFlow.collectAsState(initial = true)
+            val autoLockScreen by launcherPrefs.autoLockScreenFlow.collectAsState(initial = false)
             val apps by appRepository.apps.collectAsState()
             val badgeCounts by LumiaNotificationListener.badgeCounts.collectAsState()
             val systemStatus by systemStatusMonitor.status.collectAsState()
@@ -105,6 +109,11 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(immersiveBars) {
                 immersiveEnabled = immersiveBars
                 applyImmersiveSystemBars(immersiveBars)
+            }
+
+            LaunchedEffect(autoLockScreen) {
+                autoLockEnabled = autoLockScreen
+                syncLockService(autoLockScreen)
             }
 
             val scope = rememberCoroutineScope()
@@ -351,6 +360,33 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Lumia lock on wake", fontSize = 14.sp)
+                                    Switch(
+                                        checked = autoLockScreen,
+                                        onCheckedChange = { enabled ->
+                                            if (enabled && !Settings.canDrawOverlays(this@MainActivity)) {
+                                                scope.launch { launcherPrefs.setAutoLockScreen(true) }
+                                                runCatching {
+                                                    startActivity(
+                                                        Intent(
+                                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                            Uri.fromParts("package", packageName, null),
+                                                        ),
+                                                    )
+                                                }
+                                            } else {
+                                                scope.launch { launcherPrefs.setAutoLockScreen(enabled) }
+                                            }
+                                        },
+                                        colors = SwitchDefaults.colors(checkedTrackColor = accent.color),
+                                    )
+                                }
+
                                 Text(
                                     text = "reset start layout",
                                     color = Color(0xFFFF6B6B),
@@ -406,6 +442,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun syncLockService(enabled: Boolean) {
+        val serviceIntent = Intent(this, LumiaLockService::class.java)
+        if (enabled && Settings.canDrawOverlays(this)) {
+            ContextCompat.startForegroundService(this, serviceIntent)
+        } else {
+            stopService(serviceIntent)
+        }
+    }
+
     private fun applyImmersiveSystemBars(immersive: Boolean) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior =
@@ -435,6 +480,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         applyImmersiveSystemBars(immersiveEnabled)
+        syncLockService(autoLockEnabled)
         lifecycleScope.launch {
             appRepository.loadApps()
         }
