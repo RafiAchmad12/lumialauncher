@@ -55,6 +55,7 @@ fun MetroLiveTile(
     badgeCount: Int,
     accentColor: Color,
     tileHeight: Dp,
+    today: LocalDate,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -147,6 +148,7 @@ fun MetroLiveTile(
                 tile = tile,
                 icon = icon,
                 badgeCount = badgeCount,
+                today = today,
             )
         } else {
             // Mirror back-face vertically so rotated 180deg text reads upright
@@ -166,12 +168,16 @@ private fun TileFrontFace(
     tile: PinnedTile,
     icon: ImageBitmap?,
     badgeCount: Int,
+    today: LocalDate,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         if (tile.size == TileSize.WIDE && tile.isLiveClockOrCalendar) {
-            val today = remember { LocalDate.now() }
-            val dayName = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
-            val monthName = today.month.getDisplayName(TextStyle.FULL, Locale.getDefault())
+            val dayName = remember(today) {
+                today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+            }
+            val monthName = remember(today) {
+                today.month.getDisplayName(TextStyle.FULL, Locale.getDefault())
+            }
 
             Row(
                 modifier = Modifier.fillMaxSize(),

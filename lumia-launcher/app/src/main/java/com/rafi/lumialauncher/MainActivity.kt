@@ -50,6 +50,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.rafi.lumialauncher.data.AppRepository
 import com.rafi.lumialauncher.data.LauncherPrefs
@@ -183,6 +184,7 @@ class MainActivity : ComponentActivity() {
                                     appsByPackage = appsByPackage,
                                     badgeCounts = badgeCounts,
                                     accent = accent,
+                                    today = systemStatus.today,
                                     onLaunchApp = { app -> launchAndTrack(app) },
                                     onSelectAccent = { chosen ->
                                         scope.launch { launcherPrefs.setAccent(chosen) }
@@ -445,9 +447,13 @@ class MainActivity : ComponentActivity() {
     private fun syncLockService(enabled: Boolean) {
         val serviceIntent = Intent(this, LumiaLockService::class.java)
         if (enabled && Settings.canDrawOverlays(this)) {
-            ContextCompat.startForegroundService(this, serviceIntent)
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                runCatching {
+                    ContextCompat.startForegroundService(this, serviceIntent)
+                }
+            }
         } else {
-            stopService(serviceIntent)
+            runCatching { stopService(serviceIntent) }
         }
     }
 
@@ -488,6 +494,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        appRepository.unregisterPackageReceiver()
+        appRepository.destroy()
     }
 }

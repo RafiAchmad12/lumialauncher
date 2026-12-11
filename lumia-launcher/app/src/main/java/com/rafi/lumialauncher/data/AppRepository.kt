@@ -17,7 +17,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.rafi.lumialauncher.model.AppEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +39,7 @@ class AppRepository(private val context: Context) {
 
     private val iconCache = LruCache<String, ImageBitmap>(160)
     private var receiverRegistered = false
+    private var reloadJob: Job? = null
     @Volatile
     private var hasLoadedOnce = false
 
@@ -45,7 +49,11 @@ class AppRepository(private val context: Context) {
             if (pkg != null) {
                 iconCache.remove(pkg)
             }
-            repoScope.launch { loadApps() }
+            reloadJob?.cancel()
+            reloadJob = repoScope.launch {
+                delay(300)
+                loadApps()
+            }
         }
     }
 
@@ -70,6 +78,12 @@ class AppRepository(private val context: Context) {
         if (!receiverRegistered) return
         runCatching { context.unregisterReceiver(packageReceiver) }
         receiverRegistered = false
+    }
+
+    fun destroy() {
+        unregisterPackageReceiver()
+        reloadJob?.cancel()
+        repoScope.cancel()
     }
 
     suspend fun clearIconCache(): Int {

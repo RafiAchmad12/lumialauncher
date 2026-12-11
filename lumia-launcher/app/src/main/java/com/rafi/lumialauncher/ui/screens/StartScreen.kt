@@ -40,6 +40,7 @@ import com.rafi.lumialauncher.model.MetroAccent
 import com.rafi.lumialauncher.model.PinnedTile
 import com.rafi.lumialauncher.model.TileSize
 import com.rafi.lumialauncher.ui.components.MetroLiveTile
+import java.time.LocalDate
 
 private data class PlacedTile(
     val tile: PinnedTile,
@@ -111,6 +112,7 @@ fun StartScreen(
     appsByPackage: Map<String, AppEntry>,
     badgeCounts: Map<String, Int>,
     accent: MetroAccent,
+    today: LocalDate,
     onLaunchApp: (AppEntry) -> Unit,
     onSelectAccent: (MetroAccent) -> Unit,
     onResizeTile: (PinnedTile, TileSize) -> Unit,
@@ -157,8 +159,14 @@ fun StartScreen(
                             badgeCount = badges,
                             accentColor = accent.color,
                             tileHeight = h,
+                            today = today,
                             onClick = {
-                                if (app != null) onLaunchApp(app)
+                                if (app != null) {
+                                    onLaunchApp(app)
+                                } else {
+                                    // Uninstalled app ghost tile: open edit sheet so user can unpin it
+                                    editingTile = item.tile
+                                }
                             },
                             onLongClick = { editingTile = item.tile },
                             modifier = Modifier

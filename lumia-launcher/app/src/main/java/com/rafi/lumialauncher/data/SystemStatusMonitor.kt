@@ -8,23 +8,30 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
+private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+@Immutable
 data class SystemStatus(
     val batteryPercent: Int = 100,
     val isCharging: Boolean = false,
     val networkLabel: String = "4G",
     val isWifi: Boolean = false,
-    val timeText: String = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")),
+    val timeText: String = LocalTime.now().format(TIME_FORMATTER),
+    val today: LocalDate = LocalDate.now(),
 )
 
 /**
- * Event-driven system status monitor (battery, network, clock).
- * Uses OS broadcasts and NetworkCallback with zero background polling.
+ * Event-driven system status monitor (battery, network, clock, date).
+ * Thread-safe via atomic StateFlow.update and guarded against double registration.
  */
 class SystemStatusMonitor(private val context: Context) {
 
@@ -34,11 +41,17 @@ class SystemStatusMonitor(private val context: Context) {
     private val connectivityManager =
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
+    private var isStarted = false
+
     private val batteryAndTimeReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_BATTERY_CHANGED -> updateBattery(intent)
-                Intent.ACTION_TIME_TICK, Intent.ACTION_TIME_CHANGED -> updateTime()
+                Intent.ACTION_TIME_TICK,
+                Intent.ACTION_TIME_CHANGED,
+                Intent.ACTION_DATE_CHANGED,
+                Intent.ACTION_TIMEZONE_CHANGED,
+                -> updateClockAndDate()
             }
         }
     }
@@ -50,21 +63,27 @@ class SystemStatusMonitor(private val context: Context) {
     }
 
     fun start() {
+        if (isStarted) return
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(Intent.ACTION_TIME_TICK)
             addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         val sticky = context.registerReceiver(batteryAndTimeReceiver, filter)
         if (sticky != null) updateBattery(sticky)
-        updateTime()
+        updateClockAndDate()
         refreshNetwork()
         runCatching { connectivityManager.registerDefaultNetworkCallback(networkCallback) }
+        isStarted = true
     }
 
     fun stop() {
+        if (!isStarted) return
         runCatching { context.unregisterReceiver(batteryAndTimeReceiver) }
         runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
+        isStarted = false
     }
 
     private fun updateBattery(intent: Intent) {
@@ -73,13 +92,26 @@ class SystemStatusMonitor(private val context: Context) {
         val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
             status == BatteryManager.BATTERY_STATUS_FULL
-        val pct = if (level >= 0) (level * 100) / scale else _status.value.batteryPercent
-        _status.value = _status.value.copy(batteryPercent = pct, isCharging = charging)
+        _status.update { current ->
+            val pct = if (level >= 0) (level * 100) / scale else current.batteryPercent
+            if (current.batteryPercent == pct && current.isCharging == charging) {
+                current
+            } else {
+                current.copy(batteryPercent = pct, isCharging = charging)
+            }
+        }
     }
 
-    private fun updateTime() {
-        val now = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
-        _status.value = _status.value.copy(timeText = now)
+    private fun updateClockAndDate() {
+        val nowTime = LocalTime.now().format(TIME_FORMATTER)
+        val nowDate = LocalDate.now()
+        _status.update { current ->
+            if (current.timeText == nowTime && current.today == nowDate) {
+                current
+            } else {
+                current.copy(timeText = nowTime, today = nowDate)
+            }
+        }
     }
 
     private fun refreshNetwork() {
@@ -92,6 +124,12 @@ class SystemStatusMonitor(private val context: Context) {
             isCell -> "4G"
             else -> "No Sim"
         }
-        _status.value = _status.value.copy(networkLabel = label, isWifi = isWifi)
+        _status.update { current ->
+            if (current.networkLabel == label && current.isWifi == isWifi) {
+                current
+            } else {
+                current.copy(networkLabel = label, isWifi = isWifi)
+            }
+        }
     }
 }
