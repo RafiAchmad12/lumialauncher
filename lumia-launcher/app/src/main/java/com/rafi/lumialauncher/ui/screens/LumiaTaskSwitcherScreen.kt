@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,22 +32,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rafi.lumialauncher.model.AppEntry
 import com.rafi.lumialauncher.model.MetroAccent
-import kotlin.math.roundToInt
 
 @Composable
 fun LumiaTaskSwitcherScreen(
@@ -200,19 +197,21 @@ private fun TaskCard(
     var dragY by remember(app.packageName) { mutableFloatStateOf(0f) }
     var isDragging by remember(app.packageName) { mutableStateOf(false) }
 
-    val animatedY by animateFloatAsState(
+    val animatedYState = animateFloatAsState(
         targetValue = dragY,
         animationSpec = tween(durationMillis = if (isDragging) 0 else 200),
         label = "cardDragY",
     )
-    val cardAlpha = (1f - (animatedY / 360f)).coerceIn(0.25f, 1f)
 
     Box(
         modifier = Modifier
             .width(236.dp)
             .height(370.dp)
-            .offset { IntOffset(0, animatedY.roundToInt()) }
-            .alpha(cardAlpha)
+            .graphicsLayer {
+                val y = animatedYState.value
+                translationY = y
+                alpha = (1f - (y / 360f)).coerceIn(0.25f, 1f)
+            }
             .background(Color(0xFF141414))
             .border(1.dp, Color.White.copy(alpha = 0.14f))
             .pointerInput(app.packageName) {

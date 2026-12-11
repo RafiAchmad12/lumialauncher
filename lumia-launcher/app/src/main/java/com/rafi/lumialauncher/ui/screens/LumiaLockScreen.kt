@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,18 +22,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rafi.lumialauncher.data.SystemStatus
 import com.rafi.lumialauncher.model.MetroAccent
 import com.rafi.lumialauncher.ui.components.MetroStatusBar
-import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlin.math.roundToInt
 
 @Composable
 fun LumiaLockScreen(
@@ -46,20 +43,24 @@ fun LumiaLockScreen(
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
 
-    val animatedOffset by animateFloatAsState(
+    val animatedOffsetState = animateFloatAsState(
         targetValue = dragOffsetY,
         animationSpec = tween(durationMillis = if (isDragging) 0 else 240),
         label = "lockSlide",
     )
 
-    val today = remember { LocalDate.now() }
-    val dayName = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
-    val monthName = today.month.getDisplayName(TextStyle.FULL, Locale.getDefault())
+    val today = status.today
+    val dayName = remember(today) {
+        today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+    }
+    val monthName = remember(today) {
+        today.month.getDisplayName(TextStyle.FULL, Locale.getDefault())
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .offset { IntOffset(0, animatedOffset.roundToInt()) }
+            .graphicsLayer { translationY = animatedOffsetState.value }
             .background(Color.Black)
             .background(
                 Brush.verticalGradient(

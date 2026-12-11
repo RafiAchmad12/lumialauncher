@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -67,7 +68,7 @@ fun MetroNavBar(
             )
         }
 
-        // Classic Windows Phone Start Logo (4-pane perspective flag)
+        // Classic Windows Phone Start Logo (4-pane perspective flag, cached Path allocations)
         Box(
             modifier = Modifier
                 .width(72.dp)
@@ -75,58 +76,52 @@ fun MetroNavBar(
                 .clickable { onStart() },
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(modifier = Modifier.size(18.dp)) {
-                val w = size.width
-                val h = size.height
-                val gap = w * 0.08f
-                val midX = w * 0.45f
-                val midY = h * 0.5f
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .drawWithCache {
+                        val w = size.width
+                        val h = size.height
+                        val gap = w * 0.08f
+                        val midX = w * 0.45f
+                        val midY = h * 0.5f
+                        val flagColor = Color.White.copy(alpha = 0.9f)
 
-                // Top-left
-                drawPath(
-                    path = Path().apply {
-                        moveTo(0f, h * 0.14f)
-                        lineTo(midX - gap, h * 0.07f)
-                        lineTo(midX - gap, midY - gap)
-                        lineTo(0f, midY - gap)
-                        close()
+                        val combinedPath = Path().apply {
+                            // Top-left
+                            moveTo(0f, h * 0.14f)
+                            lineTo(midX - gap, h * 0.07f)
+                            lineTo(midX - gap, midY - gap)
+                            lineTo(0f, midY - gap)
+                            close()
+
+                            // Top-right
+                            moveTo(midX + gap, h * 0.06f)
+                            lineTo(w, 0f)
+                            lineTo(w, midY - gap)
+                            lineTo(midX + gap, midY - gap)
+                            close()
+
+                            // Bottom-left
+                            moveTo(0f, midY + gap)
+                            lineTo(midX - gap, midY + gap)
+                            lineTo(midX - gap, h * 0.93f)
+                            lineTo(0f, h * 0.86f)
+                            close()
+
+                            // Bottom-right
+                            moveTo(midX + gap, midY + gap)
+                            lineTo(w, midY + gap)
+                            lineTo(w, h)
+                            lineTo(midX + gap, h * 0.94f)
+                            close()
+                        }
+
+                        onDrawBehind {
+                            drawPath(path = combinedPath, color = flagColor)
+                        }
                     },
-                    color = Color.White.copy(alpha = 0.9f),
-                )
-                // Top-right
-                drawPath(
-                    path = Path().apply {
-                        moveTo(midX + gap, h * 0.06f)
-                        lineTo(w, 0f)
-                        lineTo(w, midY - gap)
-                        lineTo(midX + gap, midY - gap)
-                        close()
-                    },
-                    color = Color.White.copy(alpha = 0.9f),
-                )
-                // Bottom-left
-                drawPath(
-                    path = Path().apply {
-                        moveTo(0f, midY + gap)
-                        lineTo(midX - gap, midY + gap)
-                        lineTo(midX - gap, h * 0.93f)
-                        lineTo(0f, h * 0.86f)
-                        close()
-                    },
-                    color = Color.White.copy(alpha = 0.9f),
-                )
-                // Bottom-right
-                drawPath(
-                    path = Path().apply {
-                        moveTo(midX + gap, midY + gap)
-                        lineTo(w, midY + gap)
-                        lineTo(w, h)
-                        lineTo(midX + gap, h * 0.94f)
-                        close()
-                    },
-                    color = Color.White.copy(alpha = 0.9f),
-                )
-            }
+            )
         }
 
         // Search magnifier

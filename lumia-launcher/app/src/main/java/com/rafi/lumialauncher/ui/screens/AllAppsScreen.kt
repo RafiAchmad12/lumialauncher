@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +44,9 @@ import androidx.compose.ui.unit.sp
 import com.rafi.lumialauncher.model.AppEntry
 import com.rafi.lumialauncher.model.MetroAccent
 import kotlinx.coroutines.launch
+
+private val ALPHABET_JUMP_CHUNKS: List<List<String>> =
+    (listOf("#") + ('a'..'z').map { it.toString() }).chunked(4)
 
 private sealed interface AppListRow {
     data class Header(val letter: String) : AppListRow
@@ -241,17 +246,17 @@ fun AllAppsScreen(
 
         // Iconic Windows Phone Alphabet Jump Overlay
         if (showJumpGrid) {
-            val letters = listOf("#") + ('a'..'z').map { it.toString() }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.94f))
                     .clickable { showJumpGrid = false }
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    letters.chunked(4).forEach { chunk ->
+                    ALPHABET_JUMP_CHUNKS.forEach { chunk ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             chunk.forEach { letter ->
                                 val idx = headerIndices[letter]

@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Event-driven notification counter for Live Tile badges.
- * Uses zero background polling so battery impact on Samsung Galaxy A07 is negligible.
+ * Skips ongoing notifications (e.g., media playback progress bars) to avoid unnecessary Binder IPC.
  */
 class LumiaNotificationListener : NotificationListenerService() {
 
@@ -17,10 +17,12 @@ class LumiaNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn?.isOngoing == true) return
         refreshCounts()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        if (sbn?.isOngoing == true) return
         refreshCounts()
     }
 
@@ -32,7 +34,9 @@ class LumiaNotificationListener : NotificationListenerService() {
                 counts[sbn.packageName] = (counts[sbn.packageName] ?: 0) + 1
             }
         }
-        _badgeCounts.value = counts
+        if (_badgeCounts.value != counts) {
+            _badgeCounts.value = counts
+        }
     }
 
     companion object {
