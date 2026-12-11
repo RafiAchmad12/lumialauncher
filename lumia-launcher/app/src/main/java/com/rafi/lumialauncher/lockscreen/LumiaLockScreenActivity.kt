@@ -57,15 +57,14 @@ class LumiaLockScreenActivity : ComponentActivity() {
 
     private fun configureLockWindow() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            // Only show over keyguard when user wakes the screen; never force screen ON
             setShowWhenLocked(true)
-            setTurnScreenOn(true)
+            setTurnScreenOn(false)
         } else {
             @Suppress("DEPRECATION")
-            window.addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
-            )
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
         }
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -97,6 +96,7 @@ class LumiaLockScreenActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         isShowing = true
+        activeInstance = this
         systemStatusMonitor.start()
     }
 
@@ -106,6 +106,7 @@ class LumiaLockScreenActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         isShowing = false
         super.onDestroy()
     }
@@ -114,5 +115,20 @@ class LumiaLockScreenActivity : ComponentActivity() {
         @Volatile
         var isShowing: Boolean = false
             private set
+
+        @Volatile
+        private var activeInstance: LumiaLockScreenActivity? = null
+
+        /** Dismisses the lock activity quietly when the screen powers off to save battery (no AOS). */
+        fun dismissForSleep() {
+            val inst = activeInstance ?: return
+            inst.runOnUiThread {
+                if (!inst.isFinishing && !inst.isDestroyed) {
+                    inst.finish()
+                    @Suppress("DEPRECATION")
+                    inst.overridePendingTransition(0, 0)
+                }
+            }
+        }
     }
 }

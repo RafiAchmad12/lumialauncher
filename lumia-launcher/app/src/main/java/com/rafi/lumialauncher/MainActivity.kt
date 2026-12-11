@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
             val immersiveBars by launcherPrefs.immersiveBarsFlow.collectAsState(initial = true)
             val showMetroNav by launcherPrefs.showMetroNavFlow.collectAsState(initial = true)
             val autoLockScreen by launcherPrefs.autoLockScreenFlow.collectAsState(initial = false)
+            val autoSleepOnOff by launcherPrefs.autoSleepOnOffFlow.collectAsState(initial = true)
             val apps by appRepository.apps.collectAsState()
             val badgeCounts by LumiaNotificationListener.badgeCounts.collectAsState()
             val systemStatus by systemStatusMonitor.status.collectAsState()
@@ -384,6 +385,28 @@ class MainActivity : ComponentActivity() {
                                             } else {
                                                 scope.launch { launcherPrefs.setAutoLockScreen(enabled) }
                                             }
+                                        },
+                                        colors = SwitchDefaults.colors(checkedTrackColor = accent.color),
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Auto sleep (no AOS)", fontSize = 14.sp)
+                                        Text(
+                                            text = "Turn display fully off on power button",
+                                            fontSize = 11.sp,
+                                            color = Color.White.copy(alpha = 0.55f),
+                                        )
+                                    }
+                                    Switch(
+                                        checked = autoSleepOnOff,
+                                        onCheckedChange = { enabled ->
+                                            scope.launch { launcherPrefs.setAutoSleepOnOff(enabled) }
                                         },
                                         colors = SwitchDefaults.colors(checkedTrackColor = accent.color),
                                     )

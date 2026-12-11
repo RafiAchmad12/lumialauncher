@@ -22,6 +22,7 @@ class LauncherPrefs(private val context: Context) {
         val IMMERSIVE_BARS = booleanPreferencesKey("immersive_bars")
         val SHOW_METRO_NAV = booleanPreferencesKey("show_metro_nav")
         val AUTO_LOCK_SCREEN = booleanPreferencesKey("auto_lock_screen")
+        val AUTO_SLEEP_ON_OFF = booleanPreferencesKey("auto_sleep_on_off")
     }
 
     val accentFlow: Flow<MetroAccent> = context.lumiaDataStore.data.map { prefs ->
@@ -46,6 +47,10 @@ class LauncherPrefs(private val context: Context) {
         prefs[Keys.AUTO_LOCK_SCREEN] ?: false
     }
 
+    val autoSleepOnOffFlow: Flow<Boolean> = context.lumiaDataStore.data.map { prefs ->
+        prefs[Keys.AUTO_SLEEP_ON_OFF] ?: true
+    }
+
     suspend fun setAccent(accent: MetroAccent) {
         context.lumiaDataStore.edit { it[Keys.ACCENT] = accent.name }
     }
@@ -64,6 +69,10 @@ class LauncherPrefs(private val context: Context) {
 
     suspend fun setAutoLockScreen(enabled: Boolean) {
         context.lumiaDataStore.edit { it[Keys.AUTO_LOCK_SCREEN] = enabled }
+    }
+
+    suspend fun setAutoSleepOnOff(enabled: Boolean) {
+        context.lumiaDataStore.edit { it[Keys.AUTO_SLEEP_ON_OFF] = enabled }
     }
 
     /**

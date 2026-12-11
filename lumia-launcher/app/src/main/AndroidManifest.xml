@@ -48,7 +48,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Standalone Lumia Lock Screen activity -->
+        <!-- Standalone Lumia Lock Screen activity (never forces screen wake / AOS) -->
         <activity
             android:name=".lockscreen.LumiaLockScreenActivity"
             android:excludeFromRecents="true"
@@ -56,8 +56,7 @@
             android:launchMode="singleInstance"
             android:noHistory="false"
             android:showWhenLocked="true"
-            android:taskAffinity=""
-            android:turnScreenOn="true" />
+            android:taskAffinity="" />
 
         <!-- Lightweight listener for screen-off to show Lumia Lock Screen -->
         <service

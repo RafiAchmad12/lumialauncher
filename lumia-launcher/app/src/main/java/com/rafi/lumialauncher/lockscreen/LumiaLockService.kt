@@ -13,12 +13,26 @@ import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import com.rafi.lumialauncher.data.LauncherPrefs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /**
- * Lightweight foreground service that pre-warms LumiaLockScreenActivity on ACTION_SCREEN_OFF
- * and ensures it stays in front on ACTION_SCREEN_ON to minimize One UI lockscreen flicker.
+ * Battery-friendly lock screen listener.
+ * When autoSleepOnOff is enabled (default), pressing Power Off immediately dismisses any
+ * active LumiaLockScreenActivity and lets the screen sleep completely (no Always-On-Screen),
+ * only presenting LumiaLockScreenActivity once the user wakes the display (ACTION_SCREEN_ON).
  */
 class LumiaLockService : Service() {
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    @Volatile
+    private var autoSleepOnOff = true
 
     private var armedForWake = false
 
@@ -29,12 +43,18 @@ class LumiaLockService : Service() {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     armedForWake = true
-                    launchLockScreen(reorderOnly = false)
+                    if (autoSleepOnOff) {
+                        // Release lock activity while sleeping so display stays fully OFF (no AOS)
+                        LumiaLockScreenActivity.dismissForSleep()
+                    } else {
+                        // Optional pre-warm without waking the display (turnScreenOn is false)
+                        launchLockScreen(reorderOnly = false)
+                    }
                 }
 
                 Intent.ACTION_SCREEN_ON -> {
                     if (armedForWake || LumiaLockScreenActivity.isShowing) {
-                        launchLockScreen(reorderOnly = true)
+                        launchLockScreen(reorderOnly = !autoSleepOnOff)
                     }
                 }
 
@@ -59,6 +79,14 @@ class LumiaLockService : Service() {
     override fun onCreate() {
         super.onCreate()
         startSilentForeground()
+
+        val prefs = LauncherPrefs(applicationContext)
+        serviceScope.launch {
+            prefs.autoSleepOnOffFlow.collectLatest { enabled ->
+                autoSleepOnOff = enabled
+            }
+        }
+
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -78,6 +106,7 @@ class LumiaLockService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        serviceScope.cancel()
         runCatching { unregisterReceiver(screenReceiver) }
     }
 
